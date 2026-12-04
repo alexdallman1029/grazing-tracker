@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f5d43">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>Grazing Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Grazing Tracker</h1><button id="syncbtn" type="button"></button></header>
+<main id="view"></main>
+<nav>
+  <button type="button" data-tab="home">Map</button>
+  <button type="button" data-tab="add">Add</button>
+  <button type="button" data-tab="log">History</button>
+  <button type="button" data-tab="progress">Progress</button>
+  <button type="button" data-tab="settings">Settings</button>
+</nav>
+<div id="toast" role="status"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
