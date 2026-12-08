@@ -6,7 +6,9 @@ const AU = { cows: ['Cows', 0.75], nursingCalves: ['Nursing calves', 0.25], wean
 const MIN_HEIGHT = 4;   // inches: NRCS workbook "move at 4 inches"
 const MIN_REST = 30;    // days
 const OFF = 'off';      // herd is off the paddocks (barn, sacrifice area, hay area)
-const TYPES = { move: 'Herd move', herd: 'Herd count', hay: 'Hay', check: 'Paddock check', animal: 'Animal check', log: 'Daily log / ride' };
+const TYPES = { move: 'Herd move', herd: 'Herd count', hay: 'Hay', check: 'Pasture check', animal: 'Animal check', point: 'Photo point', toe: 'Toe test', soil: 'Spring soil check', log: 'Daily log / ride',
+  plant: 'Plant added', done: 'Reminder done' };
+const NO_FORM = ['plant', 'done'];
 
 const PADS = Object.fromEntries(FARM.pads.map(p => [p.id, p]));
 const padName = id => id === OFF ? 'Off pasture' : (PADS[id] ? PADS[id].name : (id || ''));
@@ -26,9 +28,13 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 let db, records = [];
 const idb = req => new Promise((ok, no) => { req.onsuccess = () => ok(req.result); req.onerror = () => no(req.error); });
 async function openDb() {
-  const r = indexedDB.open('grazing', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('records', { keyPath: 'id' });
+  const r = indexedDB.open('grazing', 2);
+  r.onupgradeneeded = () => {
+    if (!r.result.objectStoreNames.contains('records')) r.result.createObjectStore('records', { keyPath: 'id' });
+    if (!r.result.objectStoreNames.contains('kv')) r.result.createObjectStore('kv');
+  };
   db = await idb(r);
+  await loadPictures();
   records = await idb(db.transaction('records').objectStore('records').getAll());
 }
 async function put(rec) {
@@ -117,6 +123,8 @@ function toast(msg) {
 }
 
 function render() {
+  closeSheet();
+  if (!(tab === 'add' && addType === 'point')) stopLocation();
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   ({ home: viewHome, add: viewAdd, log: viewLog, progress: viewProgress, settings: viewSettings })[tab]();
   syncLabel();
@@ -146,10 +154,10 @@ function viewHome() {
     const p = PADS[selected], s = padStatus(selected);
     detail = `<div class="card"><h2>Paddock ${esc(p.name)}</h2><div>${esc(p.field)}, ${p.ac} ac</div><div>${s.text}</div>` +
       (s.last && s.last.outH !== null ? `<div class="mut">Left at ${s.last.outH} in last time</div>` : '') +
-      `<button class="btn main" data-act="moveto">Move herd here</button><button class="btn" data-act="checkpad">Record a paddock check</button></div>`;
+      `<button class="btn main" data-act="moveto">Move herd here</button><button class="btn" data-act="checkpad">Record a pasture check</button><button class="btn" data-act="pointpad">Take a photo point</button></div>`;
   }
   const rows = FARM.pads.map(p => ({ p, s: padStatus(p.id) })).filter(x => x.s.key === 'rest' || x.s.key === 'short').sort((a, b) => b.s.rest - a.s.rest);
-  $('#view').innerHTML = `<div class="card">${head}<button class="btn main" data-act="newmove">Log a herd move</button></div>
+  $('#view').innerHTML = `${dueHtml()}<div class="card">${head}<button class="btn main" data-act="newmove">Log a herd move</button></div>
     <div class="card">${mapSvg()}<div class="legend"><span><i class="sw" style="background:var(--now)"></i>Herd here</span><span><i class="sw" style="background:var(--short)"></i>Resting under ${MIN_REST} days</span>
     <span><i class="sw" style="background:var(--rest)"></i>Rested ${MIN_REST}+ days</span><span><i class="sw" style="background:var(--none)"></i>No record</span></div><div class="mut">Swipe the map sideways. Tap a paddock for details. Aerial imagery: Google Earth.</div></div>
     ${detail}${rows.length ? `<div class="card"><h2>Longest rested</h2><table>${rows.slice(0, 6).map(x => `<tr><td>${esc(x.p.name)}</td><td class="n">${plural(x.s.rest, 'day')}</td></tr>`).join('')}</table></div>` : ''}`;
@@ -177,10 +185,6 @@ function formFields(type) {
   if (type === 'hay') return select('kind', 'What happened', [['fed', 'Fed hay'], ['bought', 'Bought hay'], ['cut', 'Cut hay (our field)']]) +
     '<div class="row"><div>' + numField('bales', 'Bales', '', '1') + '</div><div>' + numField('baleLb', 'Pounds per bale') + '</div></div>' +
     numField('pounds', 'Total pounds', '(filled in from bales)') + numField('cost', 'Cost', '(dollars, if bought)') + area('note', 'Note') + photoField;
-  if (type === 'check') return select('pad', 'Paddock', padOptions([])) + numField('height', 'Grass height', '(inches)', '0.5') +
-    numField('bare', 'Bare ground', '(percent, estimate)') + area('note', 'What you see (species, weeds, mud, regrowth)') + photoField;
-  if (type === 'animal') return select('klass', 'Animal class', Object.values(AU).map(([n]) => [n, n])) + field('tag', 'Animal or group', 'type="text"', '(tag or name)') +
-    numField('weight', 'Weight', '(lb)') + field('bcs', 'Body condition score', 'type="number" inputmode="decimal" min="1" max="9" step="0.5"') + area('note', 'Note') + photoField;
   return select('activity', 'Main activity', ['Herd check', 'Herding', 'Health issue', 'Predator sighting or loss', 'Fence or water repair', 'Irrigation', 'Weather', 'Other'].map(a => [a, a])) +
     '<div class="row"><div>' + field('start', 'Start location', 'type="text"') + '</div><div>' + field('end', 'End location', 'type="text"') + '</div></div>' +
     select('method', 'How you got around', ['On foot', 'ATV / UTV', 'Horse / mule', 'Truck', 'Not applicable'].map(a => [a, a])) + area('note', 'Observations') + photoField;
@@ -188,14 +192,17 @@ function formFields(type) {
 
 function viewAdd() {
   if (!addType) {
-    $('#view').innerHTML = `<div class="card"><h2>What are you recording?</h2>${Object.entries(TYPES).map(([k, n]) => `<button class="btn${k === 'move' ? ' main' : ''}" data-add="${k}">${n}</button>`).join('')}</div>`;
+    $('#view').innerHTML = `<div class="card"><h2>What are you recording?</h2>${Object.entries(TYPES).filter(([k]) => !NO_FORM.includes(k)).map(([k, n]) => `<button class="btn${k === 'move' ? ' main' : ''}" data-add="${k}">${n}</button>`).join('')}</div>`;
     return;
   }
-  $('#view').innerHTML = `<form class="card" id="form"><h2>${editing ? 'Edit: ' : ''}${TYPES[addType]}</h2>
-    <div class="row"><div>${field('date', 'Date', 'type="date" required')}</div><div>${field('time', 'Time', 'type="time"')}</div></div>
-    ${formFields(addType)}<button class="btn main" type="submit">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button></form>`;
+  const isField = FIELD_TYPES.includes(addType);
+  if (isField) startForm(addType);
+  const top = `<h2>${editing ? 'Edit: ' : ''}${TYPES[addType]}</h2><div class="row"><div>${field('date', 'Date', 'type="date" required')}</div><div>${field('time', 'Time', 'type="time"')}</div></div>`;
+  const buttons = '<button class="btn main" type="submit">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button>';
+  $('#view').innerHTML = isField ? `<form id="form"><div class="card">${top}</div>${FORMS[addType]()}${buttons}</form>`
+    : `<form class="card" id="form">${top}${formFields(addType)}${buttons}</form>`;
   const f = $('#form');
-  const values = editing || { date: today(), time: nowTime(), ...(addType === 'move' || addType === 'check' ? { to: selected || '', pad: selected || '' } : {}),
+  const values = editing || { date: today(), time: nowTime(), ...(addType === 'move' || FIELD_TYPES.includes(addType) ? { to: selected || '', pad: selected || '' } : {}),
     ...(addType === 'hay' ? { baleLb: cfg.get('baleLb') } : {}) };
   if (addType === 'herd' && !editing) {   // start from the last count so only changes need typing
     const last = live('herd').pop();
@@ -210,8 +217,8 @@ function viewAdd() {
     }
     if (addType === 'move') moveWarnings();
   });
-  const ph = $('#photo');
-  if (ph) ph.addEventListener('change', async () => { photoData = ph.files[0] ? await shrink(ph.files[0]).catch(() => { toast('That photo could not be read.'); return null; }) : null; });
+  if (isField) afterForm(addType);
+  watchPhotoInput();
   f.addEventListener('submit', save);
   if (addType === 'move') moveWarnings();
 }
@@ -250,7 +257,7 @@ async function save(e) {
   const f = e.target, rec = editing ? { ...editing } : { id: uid(), type: addType, created: new Date().toISOString(), by: cfg.get('name') };
   for (const el of f.elements) if (el.name) rec[el.name] = el.value.trim();
   if (rec.type === 'move' && !rec.to) return toast('Choose where the herd is moving to.');
-  if (rec.type === 'check' && !rec.pad) return toast('Choose a paddock.');
+  if (FIELD_TYPES.includes(rec.type)) { const missing = await finishRecord(rec); if (missing) return toast(missing); }
   if (rec.type === 'hay' && num(rec.pounds) === null) return toast('Enter total pounds, or bales and pounds per bale.');
   if (rec.type === 'herd' && Object.keys(AU).every(k => rec[k] === '')) return toast('Enter at least one head count.');
   if (photoData) { rec.photo = photoData; rec.photoUrl = ''; }
@@ -267,8 +274,7 @@ function summary(r) {
   if (r.type === 'move') return `To ${padName(r.to)}${n(r.outHeight) ? `, left ${r.outHeight} in` : ''}${n(r.inHeight) ? `, new ${r.inHeight} in` : ''}`;
   if (r.type === 'herd') return Object.entries(AU).filter(([k]) => num(r[k])).map(([k, [name]]) => `${r[k]} ${name.toLowerCase()}`).join(', ') || 'No animals';
   if (r.type === 'hay') return `${{ fed: 'Fed', bought: 'Bought', cut: 'Cut' }[r.kind]} ${Math.round(num(r.pounds) || 0).toLocaleString()} lb${n(r.cost) ? `, $${r.cost}` : ''}`;
-  if (r.type === 'check') return `${padName(r.pad)}${n(r.height) ? `, ${r.height} in` : ''}${n(r.bare) ? `, ${r.bare}% bare` : ''}`;
-  if (r.type === 'animal') return `${r.klass} ${r.tag || ''}${n(r.weight) ? `, ${r.weight} lb` : ''}${n(r.bcs) ? `, condition ${r.bcs}` : ''}`;
+  if (FIELD_TYPES.includes(r.type) || NO_FORM.includes(r.type)) return fieldSummary(r);
   return `${r.activity}${r.start || r.end ? ` (${r.start || '?'} to ${r.end || '?'})` : ''}`;
 }
 
@@ -276,8 +282,8 @@ function viewLog() {
   const list = live().reverse();
   $('#view').innerHTML = `<div class="card"><h2>History</h2>${list.length ? '' : '<div class="mut">Nothing recorded yet.</div>'}${list.slice(0, 200).map(r =>
     `<div class="entry"><div><b>${TYPES[r.type] || esc(r.type)}</b> <span class="mut">${nice(r.date)}${r.by ? ' by ' + esc(r.by) : ''}${r.dirty ? ' (not synced)' : ''}</span><div>${esc(summary(r))}</div>
-     ${r.note ? `<div class="mut">${esc(r.note)}</div>` : ''}${r.photo ? `<img src="${esc(r.photo)}" alt="Photo">` : (/^https:\/\//.test(r.photoUrl || '') ? `<a href="${esc(r.photoUrl)}" target="_blank" rel="noopener">Photo</a>` : '')}</div>
-     <button type="button" data-edit="${esc(r.id)}">Edit</button></div>`).join('')}${list.length > 200 ? '<div class="mut">Showing the newest 200. The export has everything.</div>' : ''}</div>`;
+     ${r.note ? `<div class="mut">${esc(r.note)}</div>` : ''}${r.photo || r.thumb ? `<img src="${esc(r.photo || r.thumb)}" alt="Photo">` : ''}${/^https:\/\//.test(r.photoUrl || '') ? `<a href="${esc(r.photoUrl)}" target="_blank" rel="noopener">Full photo</a>` : ''}</div>
+     <button type="button" ${NO_FORM.includes(r.type) ? `data-del="${esc(r.id)}">Delete` : `data-edit="${esc(r.id)}">Edit`}</button></div>`).join('')}${list.length > 200 ? '<div class="mut">Showing the newest 200. The export has everything.</div>' : ''}</div>`;
 }
 
 function viewProgress() {
@@ -309,6 +315,7 @@ function viewSettings() {
     <button class="btn" type="button" data-act="syncnow">Sync now</button><div class="mut">${plural(waiting, 'entry').replace('entrys', 'entries')} waiting to sync.${cfg.get('lastSync') ? ' Last synced ' + esc(cfg.get('lastSync')) + '.' : ''}</div></form>
     <div class="card"><h2>Download records</h2><button class="btn" data-act="csv">All entries (spreadsheet)</button><button class="btn" data-act="nrcs">NRCS weekly log (spreadsheet)</button>
     <button class="btn" data-act="backup">Backup file</button><label for="restore">Restore from a backup file</label><input id="restore" type="file" accept=".json,application/json"></div>`;
+  settingsExtra();
   const f = $('#set');
   (window.caches ? caches.match('app.js') : Promise.resolve(null)).then(hit => {
     const el = $('#offline');
@@ -346,8 +353,9 @@ function download(name, text, mime) {
 const cell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const csv = rows => '﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n');
 function allCsv() {
-  const cols = ['date', 'time', 'type', 'by', 'to', 'pad', 'outHeight', 'inHeight', 'height', 'bare', 'kind', 'bales', 'baleLb', 'pounds', 'cost', 'klass', 'tag', 'weight', 'bcs', 'activity', 'start', 'end', 'method', ...Object.keys(AU), 'note', 'photoUrl'];
-  return csv([cols, ...live().map(r => cols.map(c => c === 'to' || c === 'pad' ? (r[c] ? padName(r[c]) : '') : r[c]))]);
+  const cols = ['date', 'time', 'type', 'by', 'to', 'pad', 'outHeight', 'inHeight', 'height', 'bare', 'kind', 'bales', 'baleLb', 'pounds', 'cost', 'klass', 'tag', 'weight', 'bcs', 'activity', 'start', 'end', 'method', ...Object.keys(AU), 'kind_', 'speciesText', 'stage', 'problems', 'oldpats', 'rumen', 'dungAvg', 'dung', 'flags', 'flagwho', 'eyes', 'meds', 'facing', 'lat', 'lon', 'toes', 'worms', 'soak', 'feel', 'name', 'note', 'notesText', 'photoUrl'];
+  const flat = v => Array.isArray(v) ? v.map(x => typeof x === 'object' ? Object.values(x).filter(Boolean).join(' ') : x).join('; ') : v && typeof v === 'object' ? Object.entries(v).filter(([, n]) => n).map(([k, n]) => `${k}: ${n}`).join('; ') : v;
+  return csv([cols, ...live().map(r => cols.map(c => c === 'to' || c === 'pad' ? (r[c] ? padName(r[c]) : '') : c === 'kind_' ? (r.type === 'animal' ? r.kind : '') : c === 'kind' && r.type === 'animal' ? '' : flat(r[c])))]);
 }
 function nrcsCsv() {
   const rows = [['Date', 'Start Location', 'End Location', 'Method', 'Prime Activity', 'Observations']];
@@ -360,7 +368,7 @@ function nrcsCsv() {
 }
 
 // ---------- sync ----------
-let syncing = false, syncError = '';
+let syncing = false, syncError = '', triedPack = false;
 function syncLabel() {
   const waiting = records.filter(r => r.dirty).length;
   $('#syncbtn').textContent = syncing ? 'Syncing…' : !cfg.get('url') ? 'Saved on this phone only' : !navigator.onLine ? `Offline, ${waiting} waiting` : syncError ? 'Sync problem' : waiting ? `${waiting} to sync` : 'Synced';
@@ -392,6 +400,7 @@ async function sync(quiet) {
       more = data.more || records.some(r => r.dirty);
     }
     cfg.set('lastSync', new Date().toLocaleString());
+    if (!pack && !triedPack) { triedPack = true; fetchPack(true); }
     if (!quiet) toast('Synced.');
   } catch (err) {
     syncError = err.message;
@@ -403,16 +412,21 @@ async function sync(quiet) {
 
 // ---------- events ----------
 document.addEventListener('click', async e => {
-  const t = e.target.closest('[data-tab],[data-act],[data-add],[data-edit],[data-pad],#syncbtn');
+  const t = e.target.closest('[data-tab],[data-act],[data-add],[data-edit],[data-del],[data-pad],#syncbtn');
   if (!t) return;
   if (t.id === 'syncbtn') return sync();
   if (t.dataset.tab) { tab = t.dataset.tab; addType = null; editing = null; if (tab !== 'home') selected = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.pad) { selected = t.dataset.pad; return render(); }
-  if (t.dataset.add) { addType = t.dataset.add; editing = null; return render(); }
+  if (t.dataset.add) { tab = 'add'; addType = t.dataset.add; editing = null; selected = null; render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.del) {
+    const r = records.find(x => x.id === t.dataset.del);
+    if (r && confirm('Delete this entry for everyone?')) { await put({ ...r, deleted: true, dirty: true, updatedAt: new Date().toISOString() }); render(); sync(true); }
+    return;
+  }
   if (t.dataset.edit) { editing = records.find(r => r.id === t.dataset.edit); addType = editing.type; tab = 'add'; render(); window.scrollTo(0, 0);
     $('#form').insertAdjacentHTML('beforeend', '<button class="btn danger" type="button" data-act="delete">Delete this entry</button>'); return; }
   const act = t.dataset.act;
-  if (act === 'newmove' || act === 'moveto' || act === 'checkpad') { if (act === 'newmove') selected = null; tab = 'add'; addType = act === 'checkpad' ? 'check' : 'move'; editing = null; render(); window.scrollTo(0, 0); }
+  if (act === 'newmove' || act === 'moveto' || act === 'checkpad' || act === 'pointpad') { if (act === 'newmove') selected = null; tab = 'add'; addType = act === 'checkpad' ? 'check' : act === 'pointpad' ? 'point' : 'move'; editing = null; render(); window.scrollTo(0, 0); }
   if (act === 'cancel') { tab = editing ? 'log' : 'home'; addType = null; editing = null; selected = null; render(); }
   if (act === 'delete' && confirm('Delete this entry for everyone?')) {
     const { photo, ...rest } = editing;
