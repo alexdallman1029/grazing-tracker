@@ -38,6 +38,9 @@ const DUNG = {
   Cattle: [['Very liquid, like soup', 'Poor rumen function'], ['Runny, under 1 in thick', 'Lush, high-moisture forage'], ['1½–2 in, with rings and a small dimple', 'Ideal'], ['Thick, over 2 in', 'Short on protein or energy, or low-quality fiber'], ['Firm balls', 'Poor-quality forage']],
   Sheep: [['Flat, loose pat or watery', 'Act now: check worms, call the vet'], ['Soft mass, pellets mostly gone', 'Check worms; watch for dirty hind end'], ['Soft, clumped pellets', 'Watch; check feed and worms'], ['Pellets stuck together', 'Usually fine; often lush grass'], ['Firm, separate pellets', 'Normal']]
 };
+// growth stages: [name, how to tell in the field]
+const STAGES = [['Vegetative', 'Leaves only, with no joints to feel'], ['Jointing', 'Pinch up the stem and feel a joint above the ground'], ['Boot', 'Swelling at the top of the stem, head just starting to show'],
+  ['Heading or flowering', 'Head is out'], ['Seed set', 'Seeds formed and ripening'], ['Dormant', 'Mostly brown, little new growth']];
 const RUMEN = ['Very empty: deep, boxy hollow, more than a hand wide', 'Triangle-shaped hollow, a hand wide behind the last rib', 'Shallow hollow, less than a hand wide', 'No hollow: skin arches out behind the last rib', 'Distended: last rib and spine bones hidden'];
 const EYES = [['1', 'Red or dark pink', 'No dewormer'], ['2', 'Pink', 'No dewormer; recheck'], ['3', 'Pale pink', 'Judgment call; ask your vet'], ['4', 'Very pale', 'Deworm'], ['5', 'White', 'Deworm now']];
 const FLAGS = ['Limping', 'Eye trouble', 'Rough coat', 'Many flies', 'Coughing', 'Off by itself'];
@@ -72,7 +75,7 @@ const FORMS = {
   check: () => section('Paddock', select('pad', 'Paddock', padOptions([])), 'paddock') +
     section('Grass height (inches)', chips('height', ['< 1', '2', '3', '4', '5', '6', '7', '8', '9', '10+']), 'height') +
     section('Bare ground', `<div class="grid">${[0, 10, 25, 50, 75].map(p => `<button type="button" class="tile${isOn('bare', String(p)) ? ' on' : ''}" data-chip="bare" data-v="${p}">${bareArt(p)}${p}%</button>`).join('')}</div>`, 'bare') +
-    section('Growth stage', chips('stage', ['Leafy', 'Stems swelling', 'Seed heads', 'Gone to seed', 'Dormant']), 'stage') +
+    section('Growth stage', needPack() + `<div class="grid two">${STAGES.map(([name, tell], i) => `<button type="button" class="tile${isOn('stage', name) ? ' on' : ''}" data-chip="stage" data-v="${name}">${pic('stage' + (i + 1))}<b>${name}</b><small>${tell}</small></button>`).join('')}</div>`, 'stage') +
     section('Species', '<div class="mut">Tap a plant once for a little, twice for some, three times for a lot, and again to clear.</div><div id="species">' + speciesHtml() + '</div>', 'species') +
     section('Problems', chips('problems', ['Mud or trampling', 'Erosion', 'Standing water', 'Tree damage', 'Stream bank damage'], true), 'problems') +
     section('Old manure pats', chips('oldpats', ['Gone', 'Breaking down', 'Still whole']), 'oldpats') +
