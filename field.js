@@ -121,10 +121,11 @@ function openInfo(id) {
   openSheet(`<div class="head"><b>${name}</b><button type="button" class="chip" data-close>Close</button></div><p>${tip}</p>${own[id] ? `<img src="${esc(own[id])}" alt="">` : ''}
     ${views.map(v => `${v === 'hemlock' ? '<div class="warn">Poison hemlock, for comparison:</div>' : ''}<img src="img/${v}.jpg" alt="">`).join('')}${myPhoto(id)}`);
 }
-function openSheet(html) { const s = $('#sheet'); s.innerHTML = html; s.hidden = false; s.scrollTop = 0; }
+function openSheet(html) { const s = $('#sheet'); s.innerHTML = html; s.hidden = false; s.scrollTop = 0; matchHistory(); }
 function closeSheet() {
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   $('#sheet').hidden = true; $('#sheet').innerHTML = '';
+  matchHistory();
 }
 
 // ---------- animals ----------

@@ -115,12 +115,37 @@ function yearStats(y) {
 }
 
 // ---------- screens ----------
-let tab = 'home', addType = null, editing = null, selected = null, photoData = null, progYear = null;
+let tab = 'home', addType = null, editing = null, selected = null, photoData = null, progYear = null, touched = false;
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
   clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3500);
 }
+
+// ---------- back: the on-screen button and the phone's back swipe ----------
+function leaveForm() {
+  if ((touched || photoData) && !confirm('Leave without saving?')) return;
+  tab = editing ? 'log' : 'add'; addType = null; editing = null; selected = null; render(); window.scrollTo(0, 0);
+}
+// One browser history entry for each level below the Map, so a back swipe goes up one level instead of closing the app.
+const depth = () => (tab === 'home' ? 0 : 1) + (tab === 'add' && addType ? 1 : 0) + ($('#sheet').hidden ? 0 : 1);
+let rewinding = false, historyTimer;
+function matchHistory() {
+  clearTimeout(historyTimer);
+  historyTimer = setTimeout(() => {
+    if (rewinding) return;
+    const want = depth(), have = (history.state && history.state.d) || 0;
+    for (let d = have + 1; d <= want; d++) history.pushState({ d }, '');
+    if (want < have) { rewinding = true; history.go(want - have); }
+  });
+}
+window.addEventListener('popstate', () => {
+  if (rewinding) { rewinding = false; return matchHistory(); }
+  if (!$('#sheet').hidden) closeSheet();
+  else if (tab === 'add' && addType) leaveForm();
+  else if (tab !== 'home') { tab = 'home'; render(); window.scrollTo(0, 0); }
+  matchHistory();
+});
 
 function render() {
   closeSheet();
@@ -128,6 +153,7 @@ function render() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   ({ home: viewHome, add: viewAdd, log: viewLog, progress: viewProgress, settings: viewSettings })[tab]();
   syncLabel();
+  matchHistory();
 }
 
 function mapSvg() {
@@ -197,7 +223,8 @@ function viewAdd() {
   }
   const isField = FIELD_TYPES.includes(addType);
   if (isField) startForm(addType);
-  const top = `<h2>${editing ? 'Edit: ' : ''}${TYPES[addType]}</h2><div class="row"><div>${field('date', 'Date', 'type="date" required')}</div><div>${field('time', 'Time', 'type="time"')}</div></div>`;
+  touched = false;
+  const top = `<button type="button" class="back" data-act="back">‹ Back</button><h2>${editing ? 'Edit: ' : ''}${TYPES[addType]}</h2><div class="row"><div>${field('date', 'Date', 'type="date" required')}</div><div>${field('time', 'Time', 'type="time"')}</div></div>`;
   const buttons = '<button class="btn main" type="submit">Save</button><button class="btn" type="button" data-act="cancel">Cancel</button>';
   $('#view').innerHTML = isField ? `<form id="form"><div class="card">${top}</div>${FORMS[addType]()}${buttons}</form>`
     : `<form class="card" id="form">${top}${formFields(addType)}${buttons}</form>`;
@@ -426,6 +453,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.edit) { editing = records.find(r => r.id === t.dataset.edit); addType = editing.type; tab = 'add'; render(); window.scrollTo(0, 0);
     $('#form').insertAdjacentHTML('beforeend', '<button class="btn danger" type="button" data-act="delete">Delete this entry</button>'); return; }
   const act = t.dataset.act;
+  if (act === 'back') return leaveForm();
   if (act === 'newmove' || act === 'moveto' || act === 'checkpad' || act === 'pointpad') { if (act === 'newmove') selected = null; tab = 'add'; addType = act === 'checkpad' ? 'check' : act === 'pointpad' ? 'point' : 'move'; editing = null; render(); window.scrollTo(0, 0); }
   if (act === 'cancel') { tab = editing ? 'log' : 'home'; addType = null; editing = null; selected = null; render(); }
   if (act === 'delete' && confirm('Delete this entry for everyone?')) {
@@ -438,6 +466,10 @@ document.addEventListener('click', async e => {
   if (act === 'nrcs') download(`nrcs-weekly-log-${today()}.csv`, nrcsCsv(), 'text/csv');
   if (act === 'backup') download(`grazing-backup-${today()}.json`, JSON.stringify(records), 'application/json');
 });
+// remember whether anything was typed or tapped on the open form, so Back can ask first
+const noteTouch = e => { if (e.target.closest('#form') && (e.type === 'input' || e.target.closest('[data-chip],[data-count],[data-species],[data-toe],[data-worm],[data-addmed]'))) touched = true; };
+document.addEventListener('input', noteTouch);
+document.addEventListener('click', noteTouch);
 window.addEventListener('online', () => sync(true));
 window.addEventListener('offline', syncLabel);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(true); });
