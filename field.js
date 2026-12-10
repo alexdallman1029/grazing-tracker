@@ -376,17 +376,25 @@ async function fetchPack(quiet) {
   if (!url || !navigator.onLine) { if (!quiet) toast('Set up sync first, and connect to signal.'); return; }
   try {
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: cfg.get('key'), refs: true, since: +cfg.get('seq') || 0 }) });
-    const data = await res.json();
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); }
+    catch (e) { throw new Error(`the sheet sent back a page instead of data (code ${res.status}): ${text.replace(/<style[\s\S]*?<\/style>|<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}`); }
     if (!data.ok) throw new Error(data.error);
     if (!data.refs) { if (!quiet) toast(data.refs === null ? 'The picture file is not in the Google Drive yet.' : 'The sheet script needs updating first.'); return; }
     await usePack(data.refs);
     if (!quiet) toast('Reference pictures are on this phone.');
     if (tab !== 'add') render();
-  } catch (e) { if (!quiet) toast('Could not get the pictures.'); }
+  } catch (e) {
+    if (quiet) return;
+    toast('Could not get the pictures.');
+    const box = $('#packmsg');
+    if (box) { box.textContent = 'Could not get the pictures: ' + (e.message || e.name); box.hidden = false; }
+  }
 }
 function settingsExtra() {
   $('#view').insertAdjacentHTML('beforeend', `<div class="card"><h2>Reference pictures</h2><div class="mut">${pack ? `On this phone (${Object.keys(pack.img).length} pictures, ${esc(pack.version)}).` : 'Not on this phone yet.'}</div>
-      <button type="button" class="btn" data-getpack>Get them from the farm sheet</button><label for="packfile">Or load the picture file</label><input id="packfile" type="file" accept=".json,application/json"></div>
+      <button type="button" class="btn" data-getpack>Get them from the farm sheet</button><div id="packmsg" class="warn" hidden></div><label for="packfile">Or load the picture file</label><input id="packfile" type="file" accept=".json,application/json"></div>
     <div class="card"><h2>Reminders</h2><div class="mut">What is due shows on the Map screen. For a buzz on your phone, add the calendar file once.</div>
       ${REMINDERS.map(([k, title, when]) => `<div class="entry"><div><b>${title}</b><div class="mut">${when}</div></div><button type="button" data-rem="${k}">${remOn(k) ? 'On' : 'Off'}</button></div>`).join('')}
       <button type="button" class="btn" data-ics>Add to my phone calendar</button></div>
