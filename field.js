@@ -145,7 +145,7 @@ function animalHtml() {
     section('Quick flags: how many animals?', `<div class="grid two">${FLAGS.concat(cow ? [] : ['Dirty hind end']).map(f => `<div class="tile flag${counted('flags', f)}"><b>${f}</b>${stepper('flags', f)}</div>`).join('')}</div>` +
       field('flagwho', 'Which animals?', 'type="text"', '(tags or names)'), 'flags') +
     (cow ? '' : section('Eye color (FAMACHA)', `<div class="mut">Pull the lower lid down and hold the official card beside it, in daylight. How many animals got each score?</div>
-      <div class="grid two">${EYES.map(([n, c, a]) => `<div class="tile${counted('eyes', n)}">${pic('fam' + n)}<b>${n}. ${c}</b><small>${a}</small>${stepper('eyes', n)}</div>`).join('')}</div><div class="mut">Screen colors are not exact, so score from your card. The pictures show a goat’s eye.</div>`, 'famacha')) +
+      <div class="grid two">${EYES.map(([n, c, a]) => `<div class="tile${counted('eyes', n)}">${pic('fam' + n)}<b>${n}. ${c}</b><small>${a}</small>${stepper('eyes', n)}</div>`).join('')}</div><div class="mut">Screen colors are not exact, so score from your card. The pictures are the drawings from the FAMACHA guide card.</div>`, 'famacha')) +
     section('Medicine given today', `<div id="medlist">${medHtml()}</div><input type="text" id="med_name" placeholder="Medicine or product">
       <div class="row"><input type="number" inputmode="decimal" id="med_amt" placeholder="Amount" min="0" step="any"><select id="med_unit">${['mL', 'cc', 'tablets', 'g', 'oz'].map(u => `<option>${u}</option>`).join('')}</select></div>
       <select id="med_route">${['By mouth', 'Under the skin', 'In the muscle', 'Pour-on', 'Other'].map(u => `<option>${u}</option>`).join('')}</select>
