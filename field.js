@@ -61,7 +61,7 @@ const chips = (key, list, multi) => `<div class="chips">${list.map(v => `<button
 const stepper = (group, id) => `<div class="count"><button type="button" data-count="${group}" data-id="${esc(id)}" data-d="-1" aria-label="Fewer">−</button><b>${(draft[group] || {})[id] || 0}</b><button type="button" data-count="${group}" data-id="${esc(id)}" data-d="1" aria-label="More">+</button></div>`;
 const counted = (group, id) => (draft[group] || {})[id] ? ' on' : '';
 // Pictures that may be shown to everyone (credited under Settings). The rest come from the private picture file.
-const OPEN_PICS = ['sdung1', 'sdung2', 'sdung3', 'sdung4', 'sdung5', 'stage5'];
+const OPEN_PICS = ['cbcs1', 'cbcs2', 'cbcs3', 'cbcs4', 'cbcs5', 'cdung1', 'cdung2', 'cdung3', 'cdung4', 'cdung5', 'fam1', 'fam2', 'fam3', 'fam4', 'fam5', 'rumen1', 'rumen2', 'rumen3', 'rumen4', 'rumen5', 'sbcs1', 'sbcs2', 'sbcs3', 'sbcs4', 'sbcs5', 'sdung1', 'sdung2', 'sdung3', 'sdung4', 'sdung5', 'sfeel1', 'sfeel2', 'sfeel3', 'sfeel4', 'sfeel5', 'stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'];
 const pic = name => {
   const src = own[name] || (pack && pack.img[name]) || (OPEN_PICS.includes(name) ? 'img/ref/' + name + '.jpg' : '');
   return src ? `<img class="chart" src="${esc(src)}" alt="">` : '<span class="ph">No picture yet</span>';
@@ -70,7 +70,7 @@ const pic = name => {
 const slot = (key, parts) => `<div data-slot="${key}">${own[key] ? pic(key) : parts.map(pic).join('')}</div>`;
 const myPhoto = key => `<label class="add">My photo<input type="file" accept="image/*" data-mine="${key}"></label>`;
 const scoreTile = (key, s, picture, text, mine) => `<div class="tile${String(draft[key]) === String(s) ? ' on' : ''}" data-tile="${key}"><button type="button" class="plain" data-chip="${key}" data-v="${s}">${picture}<b>${s}</b><small>${text}</small></button>${myPhoto(mine)}</div>`;
-const needPack = () => pack ? '' : '<div class="warn">The score pictures are not on this phone yet. Go to Settings, then Reference pictures.</div>';
+const needPack = () => '';
 
 // ---------- forms ----------
 const FORMS = {
@@ -401,7 +401,7 @@ function settingsExtra() {
     <div class="card"><h2>Reminders</h2><div class="mut">What is due shows on the Map screen. For a buzz on your phone, add the calendar file once.</div>
       ${REMINDERS.map(([k, title, when]) => `<div class="entry"><div><b>${title}</b><div class="mut">${when}</div></div><button type="button" data-rem="${k}">${remOn(k) ? 'On' : 'Off'}</button></div>`).join('')}
       <button type="button" class="btn" data-ics>Add to my phone calendar</button></div>
-    <div class="card"><h2>Photo credits</h2><details><summary>Show</summary><p class="mut">${esc(pack ? pack.credit : '')} Sheep manure pictures: WormBoss (wormboss.com.au), images credited to Leo Jambre, CSIRO. Seed set photo: Krzysztof Ziarnek, Kenraiz, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, via Wikimedia Commons. Aerial imagery: Google Earth. Plant photos are cropped, from Wikimedia Commons:</p>
+    <div class="card"><h2>Photo credits</h2><details><summary>Show</summary><p class="mut">${esc(pack ? pack.credit : '')} Score pictures are from charts by Ahmed Abduraman (cattle condition), Overberg Agri and Beef + Lamb New Zealand (sheep condition), the FAMACHA anaemia guide card (eye scores), WormBoss with images credited to Leo Jambre, CSIRO (sheep manure), and unnamed manure and rumen fill charts. Growth stage pictures are from Oregon State University (forages.oregonstate.edu) and AGRI 635 class slides. Seed set photo: Krzysztof Ziarnek, Kenraiz, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, via Wikimedia Commons. Aerial imagery: Google Earth. Plant photos are cropped, from Wikimedia Commons:</p>
       ${Object.values(PLANT_CREDITS).map(([t, a, l, u]) => `<div class="mut"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>, ${esc(a)}, ${esc(l)}</div>`).join('')}</details></div>`);
   $('#packfile').addEventListener('change', async e => {
     try { await usePack(await e.target.files[0].text()); toast('Reference pictures loaded.'); render(); }
