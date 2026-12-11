@@ -60,8 +60,10 @@ const isOn = (key, v, multi) => multi ? (draft[key] || []).includes(v) : String(
 const chips = (key, list, multi) => `<div class="chips">${list.map(v => `<button type="button" class="chip${isOn(key, v, multi) ? ' on' : ''}" data-chip="${key}" data-v="${esc(v)}"${multi ? ' data-multi' : ''}>${esc(v)}</button>`).join('')}</div>`;
 const stepper = (group, id) => `<div class="count"><button type="button" data-count="${group}" data-id="${esc(id)}" data-d="-1" aria-label="Fewer">−</button><b>${(draft[group] || {})[id] || 0}</b><button type="button" data-count="${group}" data-id="${esc(id)}" data-d="1" aria-label="More">+</button></div>`;
 const counted = (group, id) => (draft[group] || {})[id] ? ' on' : '';
+// Pictures that may be shown to everyone (credited under Settings). The rest come from the private picture file.
+const OPEN_PICS = ['sdung1', 'sdung2', 'sdung3', 'sdung4', 'sdung5', 'stage5'];
 const pic = name => {
-  const src = own[name] || (pack && pack.img[name]);
+  const src = own[name] || (pack && pack.img[name]) || (OPEN_PICS.includes(name) ? 'img/ref/' + name + '.jpg' : '');
   return src ? `<img class="chart" src="${esc(src)}" alt="">` : '<span class="ph">No picture yet</span>';
 };
 // A score picture, replaceable with your own photo. "parts" lists the pictures that make up the tile.
@@ -399,7 +401,7 @@ function settingsExtra() {
     <div class="card"><h2>Reminders</h2><div class="mut">What is due shows on the Map screen. For a buzz on your phone, add the calendar file once.</div>
       ${REMINDERS.map(([k, title, when]) => `<div class="entry"><div><b>${title}</b><div class="mut">${when}</div></div><button type="button" data-rem="${k}">${remOn(k) ? 'On' : 'Off'}</button></div>`).join('')}
       <button type="button" class="btn" data-ics>Add to my phone calendar</button></div>
-    <div class="card"><h2>Photo credits</h2><details><summary>Show</summary><p class="mut">${esc(pack ? pack.credit : '')} Aerial imagery: Google Earth. Plant photos are cropped, from Wikimedia Commons:</p>
+    <div class="card"><h2>Photo credits</h2><details><summary>Show</summary><p class="mut">${esc(pack ? pack.credit : '')} Sheep manure pictures: WormBoss (wormboss.com.au), images credited to Leo Jambre, CSIRO. Seed set photo: Krzysztof Ziarnek, Kenraiz, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, via Wikimedia Commons. Aerial imagery: Google Earth. Plant photos are cropped, from Wikimedia Commons:</p>
       ${Object.values(PLANT_CREDITS).map(([t, a, l, u]) => `<div class="mut"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>, ${esc(a)}, ${esc(l)}</div>`).join('')}</details></div>`);
   $('#packfile').addEventListener('change', async e => {
     try { await usePack(await e.target.files[0].text()); toast('Reference pictures loaded.'); render(); }
